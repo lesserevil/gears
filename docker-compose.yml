@@ -41,7 +41,7 @@ services:
       context: ./proxy
     restart: unless-stopped
     ports:
-    - 0.0.0.0:8888:8000
+    - 8888:8000
     depends_on:
     - fast-nim
     - balanced-nim
