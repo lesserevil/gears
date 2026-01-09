@@ -1,7 +1,7 @@
 [project]
-name = "spark4omoc-proxy"
+name = "gears-proxy"
 version = "0.1.0"
-description = "Proxy service for SPARK4OMOC"
+description = "Proxy service for Gears"
 requires-python = ">=3.11"
 dependencies = ["fastapi", "uvicorn[standard]", "httpx", "python-dotenv", "pyyaml"]
 

@@ -9,6 +9,5 @@ cd "$REPO_ROOT"
 docker compose pull
 docker compose up -d
 
-echo "DGX Spark 3 gears are starting up."
-echo "Proxy will be available on http://<spark-host>:8888"
-echo "Use model names: gear-fast, gear-balanced, gear-max in the proxy API."
+echo "Gears system is starting up."
+echo "Proxy will be available on http://localhost:8888"

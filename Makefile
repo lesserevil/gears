@@ -13,7 +13,7 @@ NC := \033[0m # No Color
 export PROXY_HOST
 
 help: ## Show this help message
-	@echo "$(BLUE)SPARK4OMOC - DGX Spark Multi-Gear LLM Proxy$(NC)"
+	@echo "$(BLUE)Gears - Multi-Gear LLM Proxy$(NC)"
 	@echo ""
 	@echo "$(GREEN)Available targets:$(NC)"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-15s$(NC) %s\n", $$1, $$2}'
@@ -49,7 +49,7 @@ up: generate-config ## Start all services in detached mode (rebuilds proxy if ch
 	@chmod -R 777 .nim-cache 2>/dev/null || echo "$(YELLOW)Note: Could not set cache permissions (may already be owned by Docker). If NIMs fail to start, run: sudo rm -rf .nim-cache && make up$(NC)"
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@docker compose up -d --build
-	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
+	@echo "$(GREEN)Gears system is starting up.$(NC)"
 	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
 	@MODELS=$$(grep "alias:" gears.yml | grep -v "^[[:space:]]*#" | awk '{print $$2}' | tr '\n' ' '); \
 	echo "Model names: $$MODELS"
@@ -57,7 +57,7 @@ up: generate-config ## Start all services in detached mode (rebuilds proxy if ch
 start: generate-config ## Start all services without rebuilding
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@docker compose up -d
-	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
+	@echo "$(GREEN)Gears system is starting up.$(NC)"
 	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
 	@MODELS=$$(grep "alias:" gears.yml | grep -v "^[[:space:]]*#" | awk '{print $$2}' | tr '\n' ' '); \
 	echo "Model names: $$MODELS"

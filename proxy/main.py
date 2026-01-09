@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="DGX Spark 3-Gears Proxy")
+app = FastAPI(title="Gears Proxy")
 
 import yaml # Added import
 
@@ -27,13 +27,25 @@ if os.path.exists(GEARS_FILE):
             for gear in config.get("gears", []):
                 name = gear["name"]
                 alias = gear.get("alias", f"gear-{name}")
-                model_id = gear["model_id"]
                 
-                # Dynamic base_url based on service name convention {name}-nim
-                # Allow override via environment variable for local dev
-                default_base_url = f"http://{name}-nim:8000"
-                env_var_name = f"{name.upper()}_BASE_URL"
-                base_url = os.getenv(env_var_name, default_base_url)
+                # Handle virtual gears targeting another gear
+                if "target" in gear:
+                    target = gear["target"]
+                    if target in NAME_MAP:
+                        target_config = NAME_MAP[target]
+                        model_id = target_config["model"]
+                        base_url = target_config["base_url"]
+                    else:
+                        print(f"Warning: Gear '{name}' targets unknown or not-yet-loaded gear '{target}'. Skipping.")
+                        continue
+                else:
+                    model_id = gear["model_id"]
+                    # Dynamic base_url based on service name convention {name}-nim
+                    # Allow override via environment variable for local dev
+                    host = gear.get("host", f"{name}-nim")
+                    default_base_url = f"http://{host}:8000"
+                    env_var_name = f"{name.upper()}_BASE_URL"
+                    base_url = os.getenv(env_var_name, default_base_url)
                 
                 gear_config = {
                     "base_url": base_url,

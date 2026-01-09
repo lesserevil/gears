@@ -1,12 +1,12 @@
-# DGX Spark 3 Gears (NIM + Ollama-style Proxy)
+# Gears (NIM + Ollama-style Proxy)
 
-This repo runs three NVIDIA NIM LLM microservices on a single DGX Spark:
+This repo runs multiple NVIDIA NIM LLM microservices as configured "gears":
 
-* **gear-fast**: Llama-3.1-8B-Instruct-DGX-Spark (fast chat)
-* **gear-balanced**: NVIDIA-Nemotron-Nano-9B-v2-DGX-Spark (better reasoning/coding)
-* **gear-max**: Qwen-3-32B-DGX-Spark (max-quality)
+* **gear-fast**: Optimized for speed
+* **gear-balanced**: Balanced performance/quality
+* **gear-max**: Maximum quality
 
-All are exposed through a single Ollama-style proxy on `http://<spark-host>:8888`.
+All are exposed through a single Ollama-style proxy on `http://localhost:8888`.
 
 ## Quick Start
 
@@ -29,14 +29,14 @@ To have the proxy start automatically at boot:
 sudo ./scripts/install-service.sh
 
 # Add NGC API key if needed
-sudo systemctl edit spark4omoc
+sudo systemctl edit gears-proxy
 # Add: Environment="NGC_API_KEY=your_key_here"
 
 # Start the service
-sudo systemctl start spark4omoc
+sudo systemctl start gears-proxy
 
 # Check status
-sudo systemctl status spark4omoc
+sudo systemctl status gears-proxy
 ```
 
 See [SYSTEMD.md](SYSTEMD.md) for detailed instructions.
@@ -53,6 +53,7 @@ The proxy exposes an Ollama-compatible API:
 - **GET /api/version** - Proxy version info
 - **GET /api/ps** - Backend NIM status
 - **GET /healthz** - Health check
+- **GET /v1/...** - OpenAI-compatible endpoints
 
 ## Usage Examples
 
@@ -100,9 +101,11 @@ print(response.json()["message"]["content"])
 
 ## Available Models
 
-- `gear-fast` - Llama 3.1 8B (fastest response)
-- `gear-balanced` - Nemotron Nano 9B (balanced performance)
-- `gear-max` - Qwen3 32B (best quality)
+Configured in `gears.yml`. Default configuration:
+
+- `gear-fast`
+- `gear-balanced`
+- `gear-max`
 
 ## Management Commands
 
@@ -122,10 +125,8 @@ make clean-cache  # Remove NIM model cache (forces re-download)
 
 ## Model Caching
 
-NIM models are cached locally in `.nim-cache/` to avoid re-downloading on each startup. Each gear has its own subdirectory:
-- `.nim-cache/fast/` - Llama 3.1 8B models
-- `.nim-cache/balanced/` - Nemotron Nano 9B models  
-- `.nim-cache/max/` - Qwen3 32B models
+NIM models are cached locally in `.nim-cache/` to avoid re-downloading on each startup. 
+Cache paths are derived from the model ID (e.g., `.nim-cache/meta/llama-3.1-8b-instruct`).
 
 The cache location can be customized with the `NIM_CACHE_DIR` environment variable:
 

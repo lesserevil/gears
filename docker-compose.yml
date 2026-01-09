@@ -18,7 +18,7 @@ services:
     volumes:
     - ${NIM_CACHE_DIR:-./.nim-cache}/meta/llama-3.1-8b-instruct:/opt/nim/.cache
     networks:
-    - spark-llm-net
+    - ai-gears-net
   balanced-nim:
     image: nvcr.io/nim/nvidia/nvidia-nemotron-nano-9b-v2-dgx-spark:1.0.0-variant
     restart: unless-stopped
@@ -35,7 +35,7 @@ services:
     volumes:
     - ${NIM_CACHE_DIR:-./.nim-cache}/nvidia/nemotron-nano-9b-v2:/opt/nim/.cache
     networks:
-    - spark-llm-net
+    - ai-gears-net
   proxy:
     build:
       context: ./proxy
@@ -46,9 +46,9 @@ services:
     - fast-nim
     - balanced-nim
     networks:
-    - spark-llm-net
+    - ai-gears-net
     volumes:
     - ./gears.yml:/app/gears.yml:ro
 networks:
-  spark-llm-net:
+  ai-gears-net:
     driver: bridge

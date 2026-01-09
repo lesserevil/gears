@@ -13,11 +13,6 @@ gears:
     env:
       NIM_GPU_MEMORY_UTILIZATION: "${NIM_GPU_MEMORY_UTILIZATION_BALANCED:-0.20}"
 
-#  - name: max
-#    alias: gear-max
-#    model_id: qwen/qwen2.5-32b-instruct
-#    image: nvcr.io/nim/qwen/qwen3-32b-dgx-spark:1.0.0-variant
-#    env:
-#      NIM_GPU_MEMORY_UTILIZATION: "${NIM_GPU_MEMORY_UTILIZATION_MAX:-0.40}"
-#      NIM_MAX_MODEL_LEN: "${NIM_MAX_MODEL_LEN_MAX:-8192}"
-#      VLLM_ALLOW_LONG_MAX_MODEL_LEN: "${VLLM_ALLOW_LONG_MAX_MODEL_LEN:-0}"
+  - name: max
+    alias: gear-max
+    target: balanced

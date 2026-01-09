@@ -1,4 +1,4 @@
-# Testing Guide for spark4omoc Proxy
+# Testing Guide for Gears Proxy
 
 This document provides an overview of the testing infrastructure for the DGX Spark 3-Gears Proxy.
 

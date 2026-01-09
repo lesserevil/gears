@@ -26,6 +26,9 @@ def main():
     # Note: We are embedding these into the generated file, but they will still read from shell env at runtime
     
     for gear in gears:
+        if "image" not in gear:
+            continue
+
         gear_name = gear["name"]
         service_name = f"{gear_name}-nim" # Naming convention: {name}-nim, e.g. fast-nim. Or stick to old names?
         # The old names were irregular: fast-llama3-8b, balanced-nemotron-nano9b, max-qwen3-32b
@@ -98,7 +101,7 @@ def main():
                  f"${{NIM_CACHE_DIR:-./.nim-cache}}/{model_id}:/opt/nim/.cache"
             ],
             "networks": [
-                "spark-llm-net"
+                "ai-gears-net"
             ]
         }
         
@@ -140,7 +143,7 @@ def main():
         ],
         "depends_on": proxy_depends_on,
         "networks": [
-            "spark-llm-net"
+            "ai-gears-net"
         ],
         "volumes": [
              "./gears.yml:/app/gears.yml:ro" # Mount the config
@@ -151,7 +154,7 @@ def main():
         "version": "3.9",
         "services": services,
         "networks": {
-            "spark-llm-net": {
+            "ai-gears-net": {
                 "driver": "bridge"
             }
         }

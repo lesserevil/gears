@@ -1,6 +1,6 @@
 [Unit]
-Description=DGX Spark 3-Gears LLM Proxy
-Documentation=https://github.com/shedwards/spark4omoc
+Description=Gears LLM Proxy
+Documentation=https://github.com/lesserevil/gears
 After=docker.service podman.service network-online.target
 Wants=network-online.target
 
@@ -14,7 +14,7 @@ Group={{GROUP}}
 # Environment variables
 # Container runtime (docker or podman)
 Environment="CONTAINER_RUNTIME=docker"
-# Add NGC_API_KEY using: sudo systemctl edit spark4omoc
+# Add NGC_API_KEY using: sudo systemctl edit gears
 # [Service]
 # Environment="NGC_API_KEY=your_key_here"
 # Environment="CONTAINER_RUNTIME=podman"

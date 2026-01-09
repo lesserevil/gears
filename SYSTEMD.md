@@ -1,6 +1,6 @@
-# Systemd Service for spark4omoc
+# Systemd Service for Gears
 
-This document explains how to set up and use the systemd service for automatic startup of the DGX Spark 3-Gears LLM Proxy.
+This document explains how to set up and use the systemd service for automatic startup of the Gears LLM Proxy.
 
 ## Installation
 
@@ -30,7 +30,7 @@ This will:
 If your NIM containers require an NGC API key:
 
 ```bash
-sudo systemctl edit spark4omoc
+sudo systemctl edit gears-proxy
 ```
 
 This opens an editor. Add the following lines:
@@ -45,7 +45,7 @@ Environment="NGC_API_KEY=your_actual_api_key_here"
 To use Podman instead of Docker:
 
 ```bash
-sudo systemctl edit spark4omoc
+sudo systemctl edit gears-proxy
 ```
 
 Add:
@@ -62,7 +62,7 @@ Save and exit the editor.
 ### 3. Start the Service
 
 ```bash
-sudo systemctl start spark4omoc
+sudo systemctl start gears-proxy
 ```
 
 ## Service Management
@@ -70,44 +70,44 @@ sudo systemctl start spark4omoc
 ### Check Service Status
 
 ```bash
-sudo systemctl status spark4omoc
+sudo systemctl status gears-proxy
 ```
 
 ### View Logs
 
 ```bash
 # Follow logs in real-time
-sudo journalctl -u spark4omoc -f
+sudo journalctl -u gears-proxy -f
 
 # View last 100 lines
-sudo journalctl -u spark4omoc -n 100
+sudo journalctl -u gears-proxy -n 100
 
 # View logs since boot
-sudo journalctl -u spark4omoc -b
+sudo journalctl -u gears-proxy -b
 ```
 
 ### Stop the Service
 
 ```bash
-sudo systemctl stop spark4omoc
+sudo systemctl stop gears-proxy
 ```
 
 ### Restart the Service
 
 ```bash
-sudo systemctl restart spark4omoc
+sudo systemctl restart gears-proxy
 ```
 
 ### Disable Auto-start at Boot
 
 ```bash
-sudo systemctl disable spark4omoc
+sudo systemctl disable gears-proxy
 ```
 
 ### Re-enable Auto-start at Boot
 
 ```bash
-sudo systemctl enable spark4omoc
+sudo systemctl enable gears-proxy
 ```
 
 ## Uninstallation
@@ -116,14 +116,14 @@ To remove the service:
 
 ```bash
 # Stop and disable the service
-sudo systemctl stop spark4omoc
-sudo systemctl disable spark4omoc
+sudo systemctl stop gears-proxy
+sudo systemctl disable gears-proxy
 
 # Remove the service file
-sudo rm /etc/systemd/system/spark4omoc.service
+sudo rm /etc/systemd/system/gears-proxy.service
 
 # Remove any custom overrides
-sudo rm -rf /etc/systemd/system/spark4omoc.service.d/
+sudo rm -rf /etc/systemd/system/gears-proxy.service.d/
 
 # Reload systemd
 sudo systemctl daemon-reload
@@ -135,7 +135,7 @@ sudo systemctl daemon-reload
 
 1. Check the logs:
    ```bash
-   sudo journalctl -u spark4omoc -n 50
+   sudo journalctl -u gears-proxy -n 50
    ```
 
 2. Verify container runtime is running:
@@ -150,7 +150,7 @@ sudo systemctl daemon-reload
 3. Check if user has proper permissions:
    ```bash
    # For Docker
-   groups shedwards | grep docker
+   groups $USER | grep docker
    
    # For Podman (rootless)
    podman info
@@ -159,7 +159,7 @@ sudo systemctl daemon-reload
 ### Add user to Docker group (if using Docker)
 
 ```bash
-sudo usermod -aG docker shedwards
+sudo usermod -aG docker $USER
 ```
 
 Then log out and log back in for the change to take effect.
@@ -167,7 +167,7 @@ Then log out and log back in for the change to take effect.
 ### Check Compose works manually
 
 ```bash
-cd /home/shedwards/src/spark4omoc
+cd /path/to/gears
 
 # With Docker
 docker compose up -d
@@ -183,7 +183,7 @@ podman compose down
 ### View Compose logs directly
 
 ```bash
-cd /home/shedwards/src/spark4omoc
+cd /path/to/gears
 
 # With Docker
 docker compose logs -f
@@ -195,9 +195,9 @@ podman compose logs -f
 ## Configuration
 
 The service file is located at:
-- Source (template): `spark4omoc.service` (in project root)
-- Installed: `/etc/systemd/system/spark4omoc.service`
-- Overrides: `/etc/systemd/system/spark4omoc.service.d/override.conf` (created by `systemctl edit`)
+- Source (template): `gears-proxy.service` (in project root)
+- Installed: `/etc/systemd/system/gears-proxy.service`
+- Overrides: `/etc/systemd/system/gears-proxy.service.d/override.conf` (created by `systemctl edit`)
 
 **Note:** The source service file contains placeholders (`{{WORKING_DIRECTORY}}`, `{{USER}}`, `{{GROUP}}`) that are automatically replaced during installation.
 
@@ -206,7 +206,7 @@ The service file is located at:
 To add additional environment variables or modify settings:
 
 ```bash
-sudo systemctl edit spark4omoc
+sudo systemctl edit gears-proxy
 ```
 
 Example customizations:
@@ -231,7 +231,7 @@ RestartSec=30s
 
 ## Service Details
 
-- **Service Name**: `spark4omoc`
+- **Service Name**: `gears-proxy`
 - **Type**: `oneshot` with `RemainAfterExit=yes`
 - **User**: Auto-detected from `$SUDO_USER` during installation
 - **Working Directory**: Auto-detected from project location during installation
@@ -247,22 +247,22 @@ The service supports both Docker and Podman:
 
 ```bash
 # Service uses docker by default
-sudo systemctl start spark4omoc
+sudo systemctl start gears-proxy
 ```
 
 Requirements:
 - Docker Engine installed
-- User in `docker` group: `sudo usermod -aG docker shedwards`
+- User in `docker` group: `sudo usermod -aG docker $USER`
 - NVIDIA Container Toolkit configured
 
 ### Podman
 
 ```bash
 # Configure to use Podman
-sudo systemctl edit spark4omoc
+sudo systemctl edit gears-proxy
 # Add: Environment="CONTAINER_RUNTIME=podman"
 
-sudo systemctl start spark4omoc
+sudo systemctl start gears-proxy
 ```
 
 Requirements:

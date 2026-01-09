@@ -1,15 +1,15 @@
 #!/bin/bash
-# Script to install spark4omoc systemd service
+# Script to install Gears systemd service
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-SERVICE_FILE="$PROJECT_DIR/spark4omoc.service"
+SERVICE_FILE="$PROJECT_DIR/gears-proxy.service"
 SYSTEMD_DIR="/etc/systemd/system"
-INSTALLED_SERVICE="$SYSTEMD_DIR/spark4omoc.service"
+INSTALLED_SERVICE="$SYSTEMD_DIR/gears-proxy.service"
 
-echo "Installing spark4omoc systemd service..."
+echo "Installing Gears systemd service..."
 
 # Check if running with sudo
 if [ "$EUID" -ne 0 ]; then
@@ -49,27 +49,27 @@ echo "Reloading systemd daemon..."
 systemctl daemon-reload
 
 # Enable the service
-echo "Enabling spark4omoc service..."
-systemctl enable spark4omoc.service
+echo "Enabling Gears Proxy service..."
+systemctl enable gears-proxy.service
 
 echo ""
 echo "✓ Service installed successfully!"
 echo ""
 echo "Next steps:"
 echo "  1. Add your NGC_API_KEY (if needed):"
-echo "     sudo systemctl edit spark4omoc"
+echo "     sudo systemctl edit gears-proxy"
 echo ""
 echo "     Add these lines in the editor:"
 echo "     [Service]"
 echo "     Environment=\"NGC_API_KEY=your_key_here\""
 echo ""
 echo "  2. Start the service:"
-echo "     sudo systemctl start spark4omoc"
+echo "     sudo systemctl start gears-proxy"
 echo ""
 echo "  3. Check status:"
-echo "     sudo systemctl status spark4omoc"
+echo "     sudo systemctl status gears-proxy"
 echo ""
 echo "  4. View logs:"
-echo "     sudo journalctl -u spark4omoc -f"
+echo "     sudo journalctl -u gears-proxy -f"
 echo ""
 
