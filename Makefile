@@ -51,14 +51,16 @@ up: generate-config ## Start all services in detached mode (rebuilds proxy if ch
 	@docker compose up -d --build
 	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
 	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
-	@echo "Model names: gear-fast, gear-balanced, gear-max"
+	@MODELS=$$(grep "alias:" gears.yml | grep -v "^[[:space:]]*#" | awk '{print $$2}' | tr '\n' ' '); \
+	echo "Model names: $$MODELS"
 
 start: generate-config ## Start all services without rebuilding
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@docker compose up -d
 	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
 	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
-	@echo "Model names: gear-fast, gear-balanced, gear-max"
+	@MODELS=$$(grep "alias:" gears.yml | grep -v "^[[:space:]]*#" | awk '{print $$2}' | tr '\n' ' '); \
+	echo "Model names: $$MODELS"
 
 down: ## Stop all services
 	@echo "$(BLUE)Stopping all services...$(NC)"
