@@ -9,11 +9,17 @@ GREEN := \033[0;32m
 YELLOW := \033[0;33m
 NC := \033[0m # No Color
 
+# Export PROXY_HOST so it's available to scripts
+export PROXY_HOST
+
 help: ## Show this help message
 	@echo "$(BLUE)SPARK4OMOC - DGX Spark Multi-Gear LLM Proxy$(NC)"
 	@echo ""
 	@echo "$(GREEN)Available targets:$(NC)"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-15s$(NC) %s\n", $$1, $$2}'
+	@echo ""
+	@echo "Configuration:"
+	@echo "  PROXY_HOST  Set bind IP for proxy (default: 0.0.0.0 if unset). Usage: make up PROXY_HOST=127.0.0.1"
 	@echo ""
 
 login-ngc: ## Login to NVIDIA NGC Container Registry
@@ -44,14 +50,14 @@ up: generate-config ## Start all services in detached mode (rebuilds proxy if ch
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@docker compose up -d --build
 	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
-	@echo "Proxy will be available on http://localhost:8888"
+	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
 	@echo "Model names: gear-fast, gear-balanced, gear-max"
 
 start: generate-config ## Start all services without rebuilding
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@docker compose up -d
 	@echo "$(GREEN)DGX Spark 3 gears are starting up.$(NC)"
-	@echo "Proxy will be available on http://localhost:8888"
+	@echo "Proxy will be available on http://$${PROXY_HOST:-localhost}:8888"
 	@echo "Model names: gear-fast, gear-balanced, gear-max"
 
 down: ## Stop all services
@@ -161,18 +167,20 @@ test: down up ## Full test: restart services, wait for readiness, then run tests
 		sleep 5; \
 	done
 	@echo "$(BLUE)Waiting for backend NIMs to be ready...$(NC)"
-	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do \
+	@EXPECTED_GEARS=$$(grep "name:" gears.yml | grep -v "#" | wc -l); \
+	echo "  Expecting $$EXPECTED_GEARS gears to be ready..."; \
+	for i in $$(seq 1 60); do \
 		RUNNING=$$(curl -sf http://localhost:8888/api/ps 2>/dev/null | grep -o '"status":"running"' | wc -l || echo 0); \
-		echo "  Backends running: $$RUNNING/3 (attempt $$i/20)"; \
-		if [ "$$RUNNING" -eq 3 ]; then \
+		echo "  Backends running: $$RUNNING/$$EXPECTED_GEARS (attempt $$i/60)"; \
+		if [ "$$RUNNING" -ge "$$EXPECTED_GEARS" ]; then \
 			echo "$(GREEN)✓ All backends are ready$(NC)"; \
 			break; \
 		fi; \
-		if [ $$i -eq 20 ]; then \
-			echo "$(YELLOW)⚠ Not all backends ready after 100s, running tests anyway...$(NC)"; \
+		if [ $$i -eq 60 ]; then \
+			echo "$(YELLOW)⚠ Not all backends ready after 600s, running tests anyway...$(NC)"; \
 			break; \
 		fi; \
-		sleep 5; \
+		sleep 10; \
 	done
 	@$(MAKE) test-dirty
 

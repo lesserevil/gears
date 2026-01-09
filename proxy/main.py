@@ -179,11 +179,182 @@ class ProcessStatusResponse(BaseModel):
     models: List[ProcessInfo]
 
 
+# ... existing code ...
+
+# ---- OpenAI-style request/response models --------------------------------
+
+class OpenAIModelInfo(BaseModel):
+    id: str
+    object: str = "model"
+    created: int
+    owned_by: str = "spark-proxy"
+
+class OpenAIModelsResponse(BaseModel):
+    object: str = "list"
+    data: List[OpenAIModelInfo]
+
+class OpenAIChatRequest(BaseModel):
+    model: str
+    messages: List[Dict[str, Any]]
+    stream: Optional[bool] = False
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
+    max_tokens: Optional[int] = None
+    # Add other common parameters as needed to pass through
+
+class OpenAICompletionRequest(BaseModel):
+    model: str
+    prompt: str
+    stream: Optional[bool] = False
+    max_tokens: Optional[int] = None
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
+
+class OpenAIEmbeddingRequest(BaseModel):
+    model: str
+    input: str | List[str]
+
+# ... existing HTTP Client ... (keep client)
+
 # ---- HTTP client ---------------------------------------------------------
 
 client = httpx.AsyncClient(timeout=120.0)
 
-# ---- Routes --------------------------------------------------------------
+# ---- OpenAI Compatible Routes --------------------------------------------
+
+@app.get("/v1/models", response_model=OpenAIModelsResponse)
+async def list_models_openai():
+    """
+    List available models in OpenAI format.
+    """
+    models = []
+    current_time = int(time.time())
+    for gear_name, config in GEAR_MAP.items():
+        models.append(
+            OpenAIModelInfo(
+                id=gear_name,
+                created=current_time,
+                owned_by=config["model"] # Show underlying model ID as owner
+            )
+        )
+    return OpenAIModelsResponse(data=models)
+
+@app.post("/v1/chat/completions")
+async def chat_completions_openai(req: OpenAIChatRequest):
+    """
+    OpenAI-compatible chat completions.
+    """
+    route = resolve_model(req.model)
+    base_url = route["base_url"]
+    model_id = route["model"]
+
+    # Construct payload for backend
+    # Since NIMs are OpenAI compatible, we can largely pass through the request,
+    # but we MUST ensure the 'model' field matches what the backend expects (the real model ID).
+    payload = req.model_dump(exclude_none=True)
+    payload["model"] = model_id
+
+    if req.stream:
+        async def stream_generator():
+            try:
+                async with client.stream(
+                    "POST",
+                    f"{base_url}/v1/chat/completions",
+                    json=payload,
+                    timeout=120.0,
+                ) as nim_resp:
+                    if nim_resp.status_code != 200:
+                        error_text = await nim_resp.aread()
+                        yield json.dumps({"error": error_text.decode()}) + "\n"
+                        return
+
+                    async for line in nim_resp.aiter_lines():
+                        if line: # Pass through all lines (data: ...)
+                            yield line + "\n"
+            except httpx.RequestError as e:
+                yield json.dumps({"error": f"NIM request failed: {str(e)}"}) + "\n"
+
+        return StreamingResponse(stream_generator(), media_type="text/event-stream")
+
+    # Non-streaming
+    try:
+        nim_resp = await client.post(f"{base_url}/v1/chat/completions", json=payload)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail=f"NIM request failed: {e}") from e
+
+    if nim_resp.status_code != 200:
+        raise HTTPException(status_code=nim_resp.status_code, detail=nim_resp.text)
+
+    return nim_resp.json()
+
+@app.post("/v1/completions")
+async def completions_openai(req: OpenAICompletionRequest):
+    """
+    OpenAI-compatible completions (legacy/instruct).
+    """
+    route = resolve_model(req.model)
+    base_url = route["base_url"]
+    model_id = route["model"]
+
+    payload = req.model_dump(exclude_none=True)
+    payload["model"] = model_id
+
+    if req.stream:
+         async def stream_generator():
+            try:
+                async with client.stream(
+                    "POST",
+                    f"{base_url}/v1/completions",
+                    json=payload,
+                    timeout=120.0,
+                ) as nim_resp:
+                    if nim_resp.status_code != 200:
+                        error_text = await nim_resp.aread()
+                        yield json.dumps({"error": error_text.decode()}) + "\n"
+                        return
+
+                    async for line in nim_resp.aiter_lines():
+                         if line:
+                            yield line + "\n"
+            except httpx.RequestError as e:
+                yield json.dumps({"error": f"NIM request failed: {str(e)}"}) + "\n"
+         
+         return StreamingResponse(stream_generator(), media_type="text/event-stream")
+
+    try:
+        nim_resp = await client.post(f"{base_url}/v1/completions", json=payload)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail=f"NIM request failed: {e}") from e
+
+    if nim_resp.status_code != 200:
+        raise HTTPException(status_code=nim_resp.status_code, detail=nim_resp.text)
+
+    return nim_resp.json()
+
+@app.post("/v1/embeddings")
+async def embeddings_openai(req: OpenAIEmbeddingRequest):
+    """
+    OpenAI-compatible embeddings.
+    """
+    route = resolve_model(req.model)
+    base_url = route["base_url"]
+    model_id = route["model"]
+
+    payload = req.model_dump(exclude_none=True)
+    payload["model"] = model_id
+
+    try:
+        nim_resp = await client.post(f"{base_url}/v1/embeddings", json=payload)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail=f"NIM request failed: {e}") from e
+
+    if nim_resp.status_code != 200:
+        raise HTTPException(status_code=nim_resp.status_code, detail=nim_resp.text)
+
+    return nim_resp.json()
+
+# ... existing routes ...
+
 
 
 @app.post("/api/chat")

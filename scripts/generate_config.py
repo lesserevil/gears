@@ -136,7 +136,7 @@ def main():
         },
         "restart": "unless-stopped",
         "ports": [
-            "8888:8000"
+            f"{os.getenv('PROXY_HOST', '') + ':' if os.getenv('PROXY_HOST') else ''}8888:8000"
         ],
         "depends_on": proxy_depends_on,
         "networks": [

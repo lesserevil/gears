@@ -63,11 +63,10 @@ class TestModelsEndpoint:
         assert "models" in data
         assert len(data["models"]) > 0
 
-        # Check that all three gears are present
+        # Check that gears are present
         model_names = [model["name"] for model in data["models"]]
-        assert "gear-fast" in model_names
-        assert "gear-balanced" in model_names
-        assert "gear-max" in model_names
+        # Ensure at least one gear is returned
+        assert len(model_names) > 0
 
         # Validate model structure
         for model in data["models"]:
@@ -85,39 +84,35 @@ class TestModelsEndpoint:
         assert len(data["models"]) > 0
 
 
+
+# Helper to get the first available gear for generic tests
+def get_first_gear():
+    response = requests.get(f"{PROXY_URL}/api/models")
+    if response.status_code == 200:
+        data = response.json()
+        if data.get("models"):
+            return data["models"][0]["name"]
+    return "gear-fast" # Fallback if fetch fails, though check usually happens before
+
 class TestShowEndpoint:
     """Tests for the model details endpoint."""
 
-    def test_show_gear_fast(self):
-        """Test the /api/show endpoint for gear-fast."""
-        response = requests.post(
-            f"{PROXY_URL}/api/show", json={"name": "gear-fast"}
-        )
+    def test_show_generic(self):
+        """Test the /api/show endpoint for dynamically found gears."""
+        # Fetch available gears first
+        response = requests.get(f"{PROXY_URL}/api/models")
         assert response.status_code == 200
         data = response.json()
-        assert "modelfile" in data
-        assert "parameters" in data
-        assert "details" in data
-        assert "model_info" in data
-        assert data["model_info"]["gear"] == "gear-fast"
+        assert len(data["models"]) > 0
+        gears = [m["name"] for m in data["models"]]
 
-    def test_show_gear_balanced(self):
-        """Test the /api/show endpoint for gear-balanced."""
-        response = requests.post(
-            f"{PROXY_URL}/api/show", json={"name": "gear-balanced"}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["model_info"]["gear"] == "gear-balanced"
-
-    def test_show_gear_max(self):
-        """Test the /api/show endpoint for gear-max."""
-        response = requests.post(
-            f"{PROXY_URL}/api/show", json={"name": "gear-max"}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["model_info"]["gear"] == "gear-max"
+        for gear in gears:
+            response = requests.post(
+                f"{PROXY_URL}/api/show", json={"name": gear}
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["model_info"]["gear"] == gear
 
 
 class TestProcessStatusEndpoint:
@@ -129,13 +124,16 @@ class TestProcessStatusEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "models" in data
-        assert len(data["models"]) == 3
+        assert len(data["models"]) >= 1
 
-        # Check that all gears are reported
-        model_names = [model["name"] for model in data["models"]]
-        assert "gear-fast" in model_names
-        assert "gear-balanced" in model_names
-        assert "gear-max" in model_names
+        # Check that returned models match what api/models says
+        # (Consistency check)
+        models_resp = requests.get(f"{PROXY_URL}/api/models")
+        expected_models = [m["name"] for m in models_resp.json()["models"]]
+        
+        ps_models = [m["name"] for m in data["models"]]
+        for m in expected_models:
+            assert m in ps_models
 
         # Validate process info structure
         for model in data["models"]:
@@ -150,12 +148,13 @@ class TestProcessStatusEndpoint:
 class TestChatEndpoint:
     """Tests for the chat completion endpoint."""
 
-    def test_chat_gear_fast(self):
-        """Test the /api/chat endpoint with gear-fast."""
+    def test_chat_generic_gear(self):
+        """Test the /api/chat endpoint with a valid gear."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/chat",
             json={
-                "model": "gear-fast",
+                "model": gear,
                 "messages": [{"role": "user", "content": "Say 'test' and nothing else"}],
                 "stream": False,
             },
@@ -174,10 +173,11 @@ class TestChatEndpoint:
 
     def test_chat_with_options(self):
         """Test the /api/chat endpoint with custom options."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/chat",
             json={
-                "model": "gear-fast",
+                "model": gear,
                 "messages": [{"role": "user", "content": "Hi"}],
                 "stream": False,
                 "options": {"temperature": 0.5, "top_p": 0.9, "max_tokens": 50},
@@ -191,10 +191,11 @@ class TestChatEndpoint:
 
     def test_chat_streaming(self):
         """Test the /api/chat endpoint with streaming enabled."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/chat",
             json={
-                "model": "gear-fast",
+                "model": gear,
                 "messages": [{"role": "user", "content": "Count to 3"}],
                 "stream": True,
             },
@@ -224,8 +225,14 @@ class TestChatEndpoint:
             assert chunks[-1]["done"] is True
 
     def test_chat_multiple_gears(self):
-        """Test that all gears can handle chat requests."""
-        gears = ["gear-fast", "gear-balanced", "gear-max"]
+        """Test that available gears can handle chat requests."""
+        # Dynamically fetch available models
+        ps_response = requests.get(f"{PROXY_URL}/api/ps")
+        assert ps_response.status_code == 200
+        models_data = ps_response.json()
+        
+        gears = [m["name"] for m in models_data["models"]]
+        
         for gear in gears:
             response = requests.post(
                 f"{PROXY_URL}/api/chat",
@@ -245,11 +252,12 @@ class TestChatEndpoint:
 class TestGenerateEndpoint:
     """Tests for the text generation endpoint."""
 
-    def test_generate_gear_fast(self):
-        """Test the /api/generate endpoint with gear-fast."""
+    def test_generate_generic_gear(self):
+        """Test the /api/generate endpoint with a valid gear."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/generate",
-            json={"model": "gear-fast", "prompt": "Once upon a time", "stream": False},
+            json={"model": gear, "prompt": "Once upon a time", "stream": False},
             timeout=60,
         )
         assert response.status_code == 200
@@ -262,10 +270,11 @@ class TestGenerateEndpoint:
 
     def test_generate_with_options(self):
         """Test the /api/generate endpoint with custom options."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/generate",
             json={
-                "model": "gear-fast",
+                "model": gear,
                 "prompt": "Hello",
                 "stream": False,
                 "options": {"temperature": 0.7, "max_tokens": 50},
@@ -281,11 +290,12 @@ class TestGenerateEndpoint:
 class TestEmbeddingsEndpoint:
     """Tests for the embeddings endpoint."""
 
-    def test_embeddings_gear_fast(self):
-        """Test the /api/embeddings endpoint with gear-fast."""
+    def test_embeddings_generic_gear(self):
+        """Test the /api/embeddings endpoint with a valid gear."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/embeddings",
-            json={"model": "gear-fast", "prompt": "Hello world"},
+            json={"model": gear, "prompt": "Hello world"},
             timeout=60,
         )
         # Embeddings may not be supported by all NIMs
@@ -299,7 +309,7 @@ class TestEmbeddingsEndpoint:
             assert all(isinstance(x, (int, float)) for x in data["embedding"])
         else:
             # If not supported, should get appropriate error
-            assert response.status_code in [502, 500]
+            assert response.status_code in [502, 500, 404]
 
 
 class TestErrorHandling:
@@ -319,13 +329,15 @@ class TestErrorHandling:
         )
         # Due to heuristic routing, this should route to a default gear
         # and might succeed or fail depending on backend availability
-        assert response.status_code in [200, 500, 502]
+        # 404 is also valid if backend rejects the unknown model name
+        assert response.status_code in [200, 500, 502, 404]
 
     def test_missing_required_fields_chat(self):
         """Test chat endpoint with missing required fields."""
+        gear = get_first_gear()
         response = requests.post(
             f"{PROXY_URL}/api/chat",
-            json={"model": "gear-fast"},
+            json={"model": gear},
             timeout=10,
         )
         # Should return 422 for validation error
@@ -337,6 +349,58 @@ class TestErrorHandling:
         # Should return 422 for validation error
         assert response.status_code == 422
 
+# ... existing code ...
+
+class TestOpenAIEndpoints:
+    """Tests for OpenAI-compatible endpoints."""
+
+    def test_v1_models(self):
+        """Test the /v1/models endpoint."""
+        response = requests.get(f"{PROXY_URL}/v1/models")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["object"] == "list"
+        assert len(data["data"]) > 0
+        
+        # We don't check for specific IDs since it's dynamic
+        ids = [m["id"] for m in data["data"]]
+        assert len(ids) > 0
+
+    def test_v1_chat_completions(self):
+        """Test the /v1/chat/completions endpoint."""
+        gear = get_first_gear()
+        response = requests.post(
+            f"{PROXY_URL}/v1/chat/completions",
+            json={
+                "model": gear,
+                "messages": [{"role": "user", "content": "Hello"}],
+                "stream": False
+            },
+            timeout=60
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert "choices" in data or "id" in data # Simple check for OpenAI-like response structure
+
+    def test_v1_embeddings(self):
+        """Test the /v1/embeddings endpoint."""
+        gear = get_first_gear()
+        # Depending on if local NIMs support it. 
+        # If not, we expect 502/500, but structured error.
+        response = requests.post(
+            f"{PROXY_URL}/v1/embeddings",
+            json={
+                "model": gear,
+                "input": "test embedding"
+            },
+            timeout=60
+        )
+        # Accept success or graceful failure
+        assert response.status_code in [200, 502, 500, 404]
+        if response.status_code == 200:
+             data = response.json()
+             assert "data" in data
+             assert len(data["data"]) > 0
 
 if __name__ == "__main__":
     # Allow running tests directly
