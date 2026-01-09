@@ -1,0 +1,119 @@
+# Example GitHub Actions workflow for testing the proxy
+# Rename to .github/workflows/test.yml to enable
+#
+# Note: This requires a self-hosted runner with:
+# - Docker and Docker Compose
+# - NVIDIA GPUs and Container Toolkit
+# - Access to NGC container registry
+
+name: Proxy Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'proxy/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/test.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'proxy/**'
+      - 'docker-compose.yml'
+
+jobs:
+  test:
+    runs-on: self-hosted  # Requires self-hosted runner with GPU access
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: Install test dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r proxy/tests/requirements.txt
+
+    - name: Start services
+      env:
+        NGC_API_KEY: ${{ secrets.NGC_API_KEY }}
+      run: |
+        make up
+
+    - name: Wait for services to be ready
+      run: |
+        echo "Waiting for proxy to be ready..."
+        timeout 120 bash -c 'until curl -sf http://localhost:8888/healthz > /dev/null; do sleep 2; done'
+        echo "Proxy is ready"
+        
+        # Give backends time to start
+        echo "Waiting for backends..."
+        sleep 60
+
+    - name: Check service status
+      run: |
+        make status
+        curl http://localhost:8888/api/ps
+
+    - name: Run quick tests
+      run: |
+        make test-quick
+
+    - name: Run full test suite
+      run: |
+        cd proxy
+        pytest tests/test_proxy.py -v --timeout=180 --junitxml=test-results.xml
+      continue-on-error: false
+
+    - name: Publish test results
+      uses: EnricoMi/publish-unit-test-result-action@v2
+      if: always()
+      with:
+        files: test-results.xml
+
+    - name: View logs on failure
+      if: failure()
+      run: |
+        make logs
+
+    - name: Stop services
+      if: always()
+      run: |
+        make down
+
+  lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: Install linting tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install ruff black isort mypy
+
+    - name: Lint proxy code
+      run: |
+        cd proxy
+        ruff check .
+        black --check .
+        isort --check-only .
+
+    - name: Type check
+      run: |
+        cd proxy
+        mypy . --ignore-missing-imports
+      continue-on-error: true  # Type checking is advisory
+

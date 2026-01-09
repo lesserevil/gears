@@ -1,0 +1,12 @@
+# Test dependencies for spark4omoc proxy tests
+pytest>=7.4.0
+pytest-timeout>=2.1.0
+requests>=2.31.0
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+pyyaml
+pydantic
+
+
